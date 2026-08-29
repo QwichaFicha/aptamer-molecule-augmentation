@@ -216,3 +216,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Heavy precomputed data caches (recomputed automatically)
+*.pkl
+precomputed_caches.pkl
+
+# Results and outputs
+*.csv
