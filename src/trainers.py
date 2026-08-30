@@ -61,7 +61,11 @@ class CanonicalDataset(Dataset):
             else:
                 self.mol_feat = [caches["UNIMOL"].get(s, caches["CHEMBERTA"][s]) for s in df['canonical_smiles']]
         elif model_name == "CrossAttention":
-            self.mol_feat = [caches["CHEMBERTA"][s] for s in df['canonical_smiles']]
+            # В соответствии с Таблицей 1 (Molecule-Disjoint: Morgan, Aptamer-Disjoint: ChemBERTa)
+            if split_name == "Molecule-Disjoint":
+                self.mol_feat = [caches["MORGAN"][s] for s in df['canonical_smiles']]
+            else:
+                self.mol_feat = [caches["CHEMBERTA"][s] for s in df['canonical_smiles']]
 
         self.labels = df['label'].values.astype(np.float32)
 

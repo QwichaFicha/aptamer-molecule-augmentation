@@ -46,10 +46,6 @@ source venv/bin/activate
 # 2. Install dependencies
 pip install --upgrade pip
 pip install -r requirements.txt
-
-# 3. (Optional) Install external representation models
-pip install git+https://github.com/ml-jku/clamp.git
-pip install unimol_tools
 ```
 
 ## Data Preparation

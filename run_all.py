@@ -13,7 +13,7 @@ from src.encoders import (
     kmer_freq_with_type_bit, onehot_with_type_bit, get_morgan_fp,
     chemberta_embed_batch, unimol_embed_batch, clamp_embed_batch, morgan_gen
 )
-from src.augmenters import COMPILED_BIOISO, COMPILED_BREAKING
+from src.augmenters import COMPILED_BIOISO, COMPILED_BREAKING, random_smiles_perturb
 
 from scripts import (
     exp1_low_data,
@@ -34,9 +34,11 @@ print(f"Executing Benchmark on Device: {DEVICE}")
 
 def find_file(filename):
     for root, _, files in os.walk('.'):
-        if filename in files: return os.path.join(root, filename)
+        if filename in files:
+            return os.path.join(root, filename)
     for root, _, files in os.walk('/kaggle/input'):
-        if filename in files: return os.path.join(root, filename)
+        if filename in files:
+            return os.path.join(root, filename)
     return filename
 
 
@@ -45,7 +47,8 @@ df_dataset = pd.read_csv(find_file("AptaBench_dataset.csv")).reset_index(drop=Tr
 
 def load_splits(file_name):
     path = find_file(file_name)
-    with open(path, "r") as f: data = json.load(f)
+    with open(path, "r") as f:
+        data = json.load(f)
     return [(np.array(d["train_idx"]), np.array(d["val_idx"])) for d in data]
 
 
@@ -71,7 +74,7 @@ if os.path.exists(CACHE_FILE):
         CLAMP_CACHE = saved_data["CLAMP_CACHE"]
     print("Caches loaded successfully.")
 else:
-    print("Precomputing representations...")
+    print("Precomputing representations and mutant pools...")
     STRUCT_CACHE = {seq: RNA.fold(seq.strip().upper().replace("T", "U")) for seq in df_dataset['sequence'].unique()}
     unique_smiles = df_dataset['canonical_smiles'].unique().tolist()
 
@@ -85,12 +88,14 @@ else:
     for smi in unique_smiles:
         mol = Chem.MolFromSmiles(smi)
         if not mol:
-            for k in PRECOMPUTED_MOL_MUTANTS: PRECOMPUTED_MOL_MUTANTS[k][smi] = []
+            for k in PRECOMPUTED_MOL_MUTANTS:
+                PRECOMPUTED_MOL_MUTANTS[k][smi] = []
             continue
         orig_fp = morgan_gen.GetFingerprint(mol)
         orig_mw = Descriptors.MolWt(mol)
         orig_logp = Crippen.MolLogP(mol)
 
+        # 1. Bioisosteric Reactions
         all_bio = set()
         for rxn in COMPILED_BIOISO:
             try:
@@ -99,7 +104,8 @@ else:
                     p = p_tup[0]
                     Chem.SanitizeMol(p)
                     p_smi = Chem.MolToSmiles(p)
-                    if p_smi and p_smi != smi: all_bio.add(p_smi)
+                    if p_smi and p_smi != smi:
+                        all_bio.add(p_smi)
             except Exception:
                 pass
         PRECOMPUTED_MOL_MUTANTS["bioisostere_all"][smi] = list(all_bio)
@@ -109,10 +115,34 @@ else:
             c_mol = Chem.MolFromSmiles(cand)
             if c_mol:
                 c_fp = morgan_gen.GetFingerprint(c_mol)
-                if DataStructs.TanimotoSimilarity(orig_fp, c_fp) >= 0.60 and abs(
-                        orig_mw - Descriptors.MolWt(c_mol)) <= 50.0 and abs(orig_logp - Crippen.MolLogP(c_mol)) <= 0.80:
+                if (DataStructs.TanimotoSimilarity(orig_fp, c_fp) >= 0.60 and
+                        abs(orig_mw - Descriptors.MolWt(c_mol)) <= 50.0 and
+                        abs(orig_logp - Crippen.MolLogP(c_mol)) <= 0.80):
                     filtered.append(cand)
         PRECOMPUTED_MOL_MUTANTS["bioisostere_filtered"][smi] = filtered
+
+        # 2. Chemistry-Breaking Reactions
+        all_breaking = set()
+        for rxn in COMPILED_BREAKING:
+            try:
+                ps = rxn.RunReactants((mol,))
+                for p_tup in ps:
+                    p = p_tup[0]
+                    Chem.SanitizeMol(p)
+                    p_smi = Chem.MolToSmiles(p)
+                    if p_smi and p_smi != smi:
+                        all_breaking.add(p_smi)
+            except Exception:
+                pass
+        PRECOMPUTED_MOL_MUTANTS["breaking"][smi] = list(all_breaking)
+
+        # 3. Random SMILES
+        rand_smi_set = set()
+        for _ in range(10):
+            r_smi = random_smiles_perturb(smi)
+            if r_smi and r_smi != smi:
+                rand_smi_set.add(r_smi)
+        PRECOMPUTED_MOL_MUTANTS["smiles_random"][smi] = list(rand_smi_set)
 
     unique_seqs = df_dataset['sequence'].unique().tolist()
     KMER4_CACHE = {s: emb for s, emb in zip(unique_seqs, kmer_freq_with_type_bit(unique_seqs))}
@@ -121,11 +151,13 @@ else:
 
     all_mut_smiles = set(unique_smiles)
     for group in PRECOMPUTED_MOL_MUTANTS.values():
-        for mutants in group.values(): all_mut_smiles.update(mutants)
+        for mutants in group.values():
+            all_mut_smiles.update(mutants)
     all_mut_smiles = list(all_mut_smiles)
 
     for s in all_mut_smiles:
-        if s not in MORGAN_CACHE: MORGAN_CACHE[s] = get_morgan_fp(s)
+        if s not in MORGAN_CACHE:
+            MORGAN_CACHE[s] = get_morgan_fp(s)
 
     CHEMBERTA_CACHE = {s: emb for s, emb in zip(all_mut_smiles, chemberta_embed_batch(all_mut_smiles, DEVICE))}
     UNIMOL_CACHE = {s: emb for s, emb in zip(all_mut_smiles, unimol_embed_batch(all_mut_smiles, DEVICE))}
@@ -156,12 +188,12 @@ def ensure_cache_integrity(df_sub):
             CACHES["ONEHOT_FLAT"][s] = o_e
 
     missing_smiles = [s for s in df_sub['canonical_smiles'] if
-                      s not in CACHES["MORGAN"] or s not in CACHES["CHEMBERTA"] or s not in CACHES["UNIMOL"] or s not in
-                      CACHES["CLAMP"]]
+                      s not in CACHES["MORGAN"] or s not in CACHES["CHEMBERTA"] or s not in CACHES["UNIMOL"] or s not in CACHES["CLAMP"]]
     if missing_smiles:
         missing_smiles = list(set(missing_smiles))
         for s in missing_smiles:
-            if s not in CACHES["MORGAN"]: CACHES["MORGAN"][s] = get_morgan_fp(s)
+            if s not in CACHES["MORGAN"]:
+                CACHES["MORGAN"][s] = get_morgan_fp(s)
         ch_missing = [s for s in missing_smiles if s not in CACHES["CHEMBERTA"]]
         if ch_missing:
             ch_embs = chemberta_embed_batch(ch_missing, DEVICE)
