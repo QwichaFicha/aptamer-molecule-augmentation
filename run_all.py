@@ -21,7 +21,8 @@ from scripts import (
     exp3_fidelity,
     exp4_ablation,
     exp5_dual_ratio,
-    exp6_model_pool
+    exp6_model_pool,
+    exp7_shift_aware,
 )
 
 RDLogger.DisableLog('rdApp.*')
@@ -199,14 +200,22 @@ def ensure_cache_integrity(df_sub):
             ch_embs = chemberta_embed_batch(ch_missing, DEVICE)
             for s, emb in zip(ch_missing, ch_embs):
                 CACHES["CHEMBERTA"][s] = emb
+        uni_missing = [s for s in missing_smiles if s not in CACHES["UNIMOL"]]
+        if uni_missing:
+            uni_embs = unimol_embed_batch(uni_missing, DEVICE)
+            for s, emb in zip(uni_missing, uni_embs):
                 CACHES["UNIMOL"][s] = emb
+        clamp_missing = [s for s in missing_smiles if s not in CACHES["CLAMP"]]
+        if clamp_missing:
+            clamp_embs = clamp_embed_batch(clamp_missing, DEVICE)
+            for s, emb in zip(clamp_missing, clamp_embs):
                 CACHES["CLAMP"][s] = emb
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Aptamer-Molecule Augmentation Benchmark Runner")
-    parser.add_argument("--exp", type=str, default="all", choices=["1", "2", "3", "4", "5", "6", "all"],
-                        help="Experiment number to run (1-6 or all)")
+    parser.add_argument("--exp", type=str, default="all", choices=["1", "2", "3", "4", "5", "6", "7", "all"],
+                        help="Experiment number to run (1-7 or all; all preserves legacy 1-6 suite)")
     args = parser.parse_args()
 
     if args.exp in ["1", "all"]:
@@ -227,3 +236,6 @@ if __name__ == "__main__":
     if args.exp in ["6", "all"]:
         exp6_model_pool.run(df_dataset, splits_dict, CACHES, STRUCT_CACHE, PRECOMPUTED_MOL_MUTANTS,
                             ensure_cache_integrity, DEVICE, SEED)
+    if args.exp in ["7"]:
+        exp7_shift_aware.run(df_dataset, splits_dict, CACHES, STRUCT_CACHE, PRECOMPUTED_MOL_MUTANTS,
+                             ensure_cache_integrity, SEED)

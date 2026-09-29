@@ -8,6 +8,15 @@ from transformers import AutoTokenizer, AutoModel
 
 MAX_LEN = 150
 NUC_TO_IDX = {'A': 0, 'C': 1, 'G': 2, 'T': 3, 'U': 3, 'N': 4}
+AA_GROUP_MAP = {
+    "A": "1", "G": "1", "V": "1",
+    "I": "2", "L": "2", "F": "2", "P": "2",
+    "Y": "3", "M": "3", "T": "3", "S": "3",
+    "H": "4", "N": "4", "Q": "4", "W": "4",
+    "R": "5", "K": "5",
+    "D": "6", "E": "6",
+    "C": "7",
+}
 
 def seq_to_onehot_spatial(seq: str, max_len: int = MAX_LEN) -> np.ndarray:
     """Encodes sequence into a spatial (6, max_len) tensor for 1D-CNN and Cross-Attention."""
@@ -105,3 +114,22 @@ def clamp_embed_batch(smiles_list: list, device, batch_size: int = 64) -> np.nda
         return np.vstack(out).astype(np.float32)
     except Exception:
         return chemberta_embed_batch(smiles_list, device)
+
+
+def protein_conjoint_triad(sequences: list) -> np.ndarray:
+    """Computes Conjoint Triad features for protein sequences (343 dims)."""
+    triads = [''.join(p) for p in product('1234567', repeat=3)]
+    triad_index = {t: i for i, t in enumerate(triads)}
+    out = np.zeros((len(sequences), len(triads)), dtype=np.float32)
+
+    for row_idx, seq in enumerate(sequences):
+        mapped = ''.join(AA_GROUP_MAP[ch] for ch in str(seq).upper() if ch in AA_GROUP_MAP)
+        if len(mapped) < 3:
+            continue
+        counts = np.zeros(len(triads), dtype=np.float32)
+        for i in range(len(mapped) - 2):
+            triad = mapped[i:i + 3]
+            counts[triad_index[triad]] += 1.0
+        denom = counts.sum()
+        out[row_idx] = counts / denom if denom > 0 else counts
+    return out
