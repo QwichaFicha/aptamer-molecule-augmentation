@@ -4,6 +4,7 @@ from pathlib import Path
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
+from rdkit import Chem, rdBase
 from sklearn.metrics import average_precision_score, f1_score, matthews_corrcoef, roc_auc_score
 from sklearn.model_selection import GroupKFold, StratifiedKFold
 from sklearn.preprocessing import StandardScaler
@@ -50,6 +51,10 @@ def _build_feature_cache(df: pd.DataFrame):
 
 
 def _train_eval_lgbm(train_df: pd.DataFrame, test_df: pd.DataFrame, cache: dict):
+    for smi in pd.concat([train_df["canonical_smiles"], test_df["canonical_smiles"]]).astype(str).unique():
+        if smi not in cache["MORGAN"]:
+            cache["MORGAN"][smi] = get_morgan_fp(smi)
+
     xp_tr = np.array([cache["PROTEIN"][p] for p in train_df["protein_sequence"]], dtype=np.float32)
     xp_te = np.array([cache["PROTEIN"][p] for p in test_df["protein_sequence"]], dtype=np.float32)
     xm_tr = np.array([cache["MORGAN"][s] for s in train_df["canonical_smiles"]], dtype=np.float32)
@@ -103,9 +108,24 @@ def _augment_protein(train_df: pd.DataFrame, num_aug: int, seed: int):
 
 
 def _augment_molecule(train_df: pd.DataFrame, num_aug: int):
-    # Placeholder: for Davis we keep molecule augmentation hook explicit and deterministic.
-    # Existing repository molecule mutation engine can be wired here if a curated mutant pool is provided.
-    return train_df if num_aug <= 0 else train_df.copy()
+    if num_aug <= 0:
+        return train_df
+    aug_rows = []
+    for row_idx, row in train_df.iterrows():
+        base = str(row["canonical_smiles"])
+        mol = Chem.MolFromSmiles(base)
+        if mol is None:
+            continue
+        for aug_idx in range(num_aug):
+            rdBase.SeedRandomNumberGenerator(int((row_idx + 1) * 1009 + aug_idx * 9173))
+            mutated = Chem.MolToSmiles(mol, doRandom=True)
+            if mutated and mutated != base:
+                new_row = row.copy()
+                new_row["canonical_smiles"] = mutated
+                aug_rows.append(new_row)
+    if not aug_rows:
+        return train_df
+    return pd.concat([train_df, pd.DataFrame(aug_rows)], ignore_index=True)
 
 
 def run(df: pd.DataFrame, seed: int = 42):
