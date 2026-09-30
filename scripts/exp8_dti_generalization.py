@@ -20,6 +20,13 @@ from src.shift_detection import (
 )
 
 
+def _normalize_davis_columns(df: pd.DataFrame) -> pd.DataFrame:
+    normalized = df.copy()
+    if "protein_sequence" not in normalized.columns and "target_sequence" in normalized.columns:
+        normalized["protein_sequence"] = normalized["target_sequence"]
+    return normalized
+
+
 def _validate_columns(df: pd.DataFrame):
     required = ["protein_sequence", "canonical_smiles", "label"]
     missing = [c for c in required if c not in df.columns]
@@ -129,6 +136,7 @@ def _augment_molecule(train_df: pd.DataFrame, num_aug: int):
 
 
 def run(df: pd.DataFrame, seed: int = 42):
+    df = _normalize_davis_columns(df)
     _validate_columns(df)
     splits = _build_splits(df, random_state=seed)
     cache = _build_feature_cache(df)
@@ -238,6 +246,6 @@ if __name__ == "__main__":
     if not dataset_path.exists():
         raise FileNotFoundError(
             f"Davis dataset not found: {dataset_path}. Provide a CSV with columns "
-            f"['protein_sequence','canonical_smiles','label'] and optional ['target_id','drug_id']."
+            f"['protein_sequence' or 'target_sequence','canonical_smiles','label'] and optional ['target_id','drug_id']."
         )
     run(pd.read_csv(dataset_path), seed=args.seed)

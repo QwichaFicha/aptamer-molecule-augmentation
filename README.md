@@ -138,11 +138,11 @@ Output files:
 Requires a user-provided Davis CSV and does **not** download data automatically.
 
 ```Bash
-python scripts/exp8_dti_generalization.py --dataset /absolute/path/to/davis.csv
+python run_all.py --exp 8 --davis-dataset davis_dataset.csv --seed 42
 ```
 
 Expected columns:
-- required: `protein_sequence`, `canonical_smiles`, `label`
+- required: `protein_sequence` (or `target_sequence`), `canonical_smiles`, `label`
 - optional grouping columns: `target_id`, `drug_id`
 
 Output files:
@@ -154,7 +154,7 @@ Output files:
 Reusable adapter for third systems with explicit schema/protocol checks.
 
 ```Bash
-python scripts/exp9_sequence_protein_extension.py --dataset /absolute/path/to/system.csv --protocol Stratified
+python run_all.py --exp 9 --sequence-protein-dataset path/to/rna_or_peptide_protein.csv --exp9-protocol Stratified --seed 42
 ```
 
 Expected columns:
@@ -186,6 +186,9 @@ Expected columns:
 
 ### Decision logging
 `results_exp7_policy_decisions.csv` and `results_exp8_policy_decisions.csv` include protocol/fold, unique counts, per-k diagnostics, relative/absolute scores, thresholds, selected mode/budget, and reason.
+
+### Runner scope note
+`python run_all.py --exp all` intentionally remains the legacy Exp1-6 suite and does not implicitly run Exp7/Exp8/Exp9.
 
 ### Limitation note
 Detector correctness and augmentation effectiveness are different quantities: correctly identifying shift direction does not guarantee that a chosen augmentation budget will improve downstream metrics.
