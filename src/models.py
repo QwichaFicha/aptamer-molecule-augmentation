@@ -1,21 +1,6 @@
 import torch
 import torch.nn as nn
 
-BEST_LGBM_PARAMS = {
-    "Molecule-Disjoint": {
-        'n_estimators': 289, 'learning_rate': 0.010037, 'num_leaves': 98,
-        'max_depth': 11, 'subsample': 0.84, 'colsample_bytree': 0.60, 'reg_lambda': 0.2657
-    },
-    "Aptamer-Disjoint": {
-        'n_estimators': 350, 'learning_rate': 0.035, 'num_leaves': 64,
-        'max_depth': 8, 'subsample': 0.85, 'colsample_bytree': 0.65, 'reg_lambda': 0.1
-    },
-    "Stratified": {
-        'n_estimators': 450, 'learning_rate': 0.03, 'num_leaves': 64,
-        'max_depth': 10, 'subsample': 0.85, 'colsample_bytree': 0.8, 'reg_lambda': 0.01
-    }
-}
-
 class TwoTowerMLP(nn.Module):
     def __init__(self, apt_dim: int, mol_dim: int, embed_dim: int = 128):
         super().__init__()
@@ -75,7 +60,10 @@ class CanonicalCrossAttentionNet(nn.Module):
         apt_seq = seq_spatial.transpose(1, 2)
         apt_emb = self.apt_proj(apt_seq)
         mol_tok = self.mol_proj(mol_feat).unsqueeze(1)
-        attn_out, _ = self.cross_attn(query=mol_tok, key=apt_emb, value=apt_emb)
+        padding = seq_spatial[:, :5, :].sum(dim=1) == 0
+        attn_out, _ = self.cross_attn(query=mol_tok, key=apt_emb, value=apt_emb,
+                                    key_padding_mask=padding, need_weights=False)
         mol_context = self.norm(mol_tok + attn_out).squeeze(1)
-        apt_pool = apt_emb.mean(dim=1)
+        valid = (~padding).unsqueeze(-1)
+        apt_pool = (apt_emb * valid).sum(dim=1) / valid.sum(dim=1).clamp(min=1)
         return self.classifier(torch.cat([apt_pool, mol_context], dim=-1)).squeeze(-1)

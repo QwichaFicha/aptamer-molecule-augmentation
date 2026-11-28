@@ -1,0 +1,5 @@
+# Install in a separate copy of the base environment for author-split regeneration.
+numpy==2.2.6
+pandas==2.3.3
+scipy==1.15.3
+scikit-learn==1.7.2

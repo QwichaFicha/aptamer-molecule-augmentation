@@ -1,10 +1,7 @@
 import random
 from typing import List, Tuple
-import pandas as pd
-from rdkit import Chem, DataStructs
-from rdkit.Chem import AllChem, Descriptors, Crippen
-import RNA
-from src.encoders import get_morgan_fp, morgan_gen
+from rdkit import Chem
+from rdkit.Chem import AllChem
 
 # Default module-level caches
 STRUCT_CACHE = {}
@@ -60,182 +57,79 @@ def parse_dot_bracket(structure: str) -> List[Tuple[int, int]]:
     return base_pairs
 
 
-def random_mutate_exact_4nt(seq: str, seq_type: str = "RNA") -> str:
-    bases = ["A", "C", "G", "U"] if str(seq_type).upper() == "RNA" else ["A", "C", "G", "T"]
-    seq_list = list(seq.upper())
-    for idx in random.sample(range(len(seq_list)), min(4, len(seq_list))):
-        cand = [b for b in bases if b != seq_list[idx]]
-        if cand:
-            seq_list[idx] = random.choice(cand)
-    return "".join(seq_list)
+def _mutate(sequence, seq_type, strategy):
+    from src.benchmark_augmentation import mutate_sequence
+    return mutate_sequence(sequence, seq_type, strategy, random)
 
 
-def gc_preserving_random_mutate(seq: str, seq_type: str = "RNA") -> str:
-    is_rna = (str(seq_type).upper() == "RNA")
-    swap_map = {'G': 'C', 'C': 'G', 'A': 'U' if is_rna else 'T', 'U': 'A', 'T': 'A', 'N': 'A'}
-    seq_list = list(seq.upper())
-    for idx in random.sample(range(len(seq_list)), min(4, len(seq_list))):
-        seq_list[idx] = swap_map.get(seq_list[idx], 'A')
-    return "".join(seq_list)
+def random_mutate_exact_4nt(seq, seq_type="RNA"):
+    return _mutate(seq, seq_type, "random")
 
 
-def mutate_exact_2_pairs(seq: str, structure: str, seq_type: str = "RNA") -> str:
-    allowed = ALLOWED_PAIRS_RNA if str(seq_type).upper() == "RNA" else ALLOWED_PAIRS_DNA
+def gc_preserving_random_mutate(seq, seq_type="RNA"):
+    return _mutate(seq, seq_type, "gc_preserving")
+
+
+def mutate_exact_2_pairs(seq, structure, seq_type="RNA"):
+    from src.benchmark_augmentation import hamming
+    allowed = ALLOWED_PAIRS_RNA if seq_type.upper() == "RNA" else ALLOWED_PAIRS_DNA
     pairs = parse_dot_bracket(structure)
-    if not pairs:
-        return random_mutate_exact_4nt(seq, seq_type)
-    seq_list = list(seq.upper())
-    for i, j in random.sample(pairs, min(2, len(pairs))):
-        cand = [p for p in allowed if p != (seq_list[i], seq_list[j])]
-        if cand:
-            seq_list[i], seq_list[j] = random.choice(cand)
-    return "".join(seq_list)
+    if len(pairs) < 2:
+        return None
+    out = list(seq)
+    for i, j in random.sample(pairs, 2):
+        candidates = [p for p in allowed if p[0] != seq[i] and p[1] != seq[j]]
+        out[i], out[j] = random.choice(candidates)
+    result = "".join(out)
+    assert hamming(seq, result) == 4
+    return result
 
 
-def structure_breaking_mutate(seq: str, structure: str, seq_type: str = "RNA") -> str:
-    bases = ["A", "C", "G", "U"] if str(seq_type).upper() == "RNA" else ["A", "C", "G", "T"]
-    pairs = parse_dot_bracket(structure)
-    if not pairs:
-        return random_mutate_exact_4nt(seq, seq_type)
-    seq_list = list(seq.upper())
-    for i, j in random.sample(pairs, min(2, len(pairs))):
-        cand = [b for b in bases if b != seq_list[i]]
-        if cand:
-            seq_list[i] = random.choice(cand)
-    return "".join(seq_list)
+def structure_breaking_mutate(seq, structure, seq_type="RNA"):
+    return _mutate(seq, seq_type, "structure_breaking")
 
 
-def generate_strictly_unique_seq_mutants(orig_seq: str, orig_type: str, struct_cache: dict = None, count: int = 4,
-                                         mode: str = "paired_filtered") -> List[str]:
-    if struct_cache is None:
-        struct_cache = {}
-    clean = orig_seq.strip().upper().replace("T", "U")
-    if clean not in struct_cache:
-        struct_cache[clean] = RNA.fold(clean)
-    orig_struct, orig_mfe = struct_cache[clean]
-    allowed = ALLOWED_PAIRS_RNA if str(orig_type).upper() == "RNA" else ALLOWED_PAIRS_DNA
-    pairs = parse_dot_bracket(orig_struct)
-    unique_mutants = set()
-
-    if mode == "random":
-        attempts = 0
-        while len(unique_mutants) < count and attempts < 100:
-            attempts += 1
-            m = random_mutate_exact_4nt(orig_seq, orig_type)
-            if m != orig_seq:
-                unique_mutants.add(m)
-        return list(unique_mutants) if unique_mutants else [orig_seq]
-
-    if mode == "gc_preserving":
-        attempts = 0
-        while len(unique_mutants) < count and attempts < 100:
-            attempts += 1
-            m = gc_preserving_random_mutate(orig_seq, orig_type)
-            if m != orig_seq:
-                unique_mutants.add(m)
-        return list(unique_mutants) if unique_mutants else [orig_seq]
-
-    if mode == "structure_breaking":
-        attempts = 0
-        while len(unique_mutants) < count and attempts < 100:
-            attempts += 1
-            m = structure_breaking_mutate(orig_seq, orig_struct, orig_type)
-            if m != orig_seq:
-                unique_mutants.add(m)
-        return list(unique_mutants) if unique_mutants else [orig_seq]
-
-    if pairs:
-        for _ in range(count * 35):
-            if len(unique_mutants) >= count:
-                break
-            seq_list = list(orig_seq.upper())
-            for i, j in random.sample(pairs, min(2, len(pairs))):
-                cand = [p for p in allowed if p != (seq_list[i], seq_list[j])]
-                if cand:
-                    seq_list[i], seq_list[j] = random.choice(cand)
-            mut_seq = "".join(seq_list)
-
-            if mut_seq != orig_seq and mut_seq not in unique_mutants:
-                if mode in ["paired_all", "paired_4nt", "paired"]:
-                    unique_mutants.add(mut_seq)
-                else:  # paired_filtered
-                    m_struct, m_mfe = RNA.fold(mut_seq.strip().upper().replace("T", "U"))
-                    if RNA.bp_distance(orig_struct, m_struct) <= 2 and abs(orig_mfe - m_mfe) <= 2.0:
-                        unique_mutants.add(mut_seq)
-
-    attempts = 0
-    while len(unique_mutants) < count and attempts < 100:
-        attempts += 1
-        mut_seq = random_mutate_exact_4nt(orig_seq, orig_type)
-        if mut_seq != orig_seq and mut_seq not in unique_mutants:
-            unique_mutants.add(mut_seq)
-
-    res = list(unique_mutants)
-    return res if len(res) > 0 else [orig_seq]
+def generate_strictly_unique_seq_mutants(orig_seq, orig_type, struct_cache=None, count=4,
+                                         mode="paired_filtered", seed=42):
+    from src.benchmark_augmentation import sequence_candidates
+    aliases = {"paired": "paired_all", "paired_4nt": "paired_all"}
+    result, _ = sequence_candidates(orig_seq, orig_type, aliases.get(mode, mode), seed, count)
+    return list(result)
 
 
-def random_smiles_perturb(smiles: str) -> str:
-    mol = Chem.MolFromSmiles(str(smiles) if smiles else "")
-    return Chem.MolToSmiles(mol, doRandom=True) if mol else (smiles or "")
+def random_smiles_perturb(smiles, seed=42):
+    from src.benchmark_data import canonical_smiles
+    mol = Chem.MolFromSmiles(canonical_smiles(smiles))
+    return Chem.MolToRandomSmilesVect(mol, 1, randomSeed=seed)[0]
 
 
-def generate_strictly_unique_mol_mutants(orig_smi: str, precomputed_mutants: dict = None, count: int = 4,
-                                         strategy: str = "bioisostere_filtered") -> List[str]:
-    if precomputed_mutants is None:
-        precomputed_mutants = {}
-
-    strat_key = "breaking" if strategy in ["breaking", "chemistry_breaking"] else strategy
-    cands = [m for m in precomputed_mutants.get(strat_key, {}).get(orig_smi, []) if m != orig_smi]
-    unique_mols = set(cands[:count])
-
-    attempts = 0
-    while len(unique_mols) < count and attempts < 50:
-        attempts += 1
-        rnd_smi = random_smiles_perturb(orig_smi)
-        if rnd_smi and rnd_smi != orig_smi and rnd_smi not in unique_mols:
-            unique_mols.add(rnd_smi)
-    res = list(unique_mols)
-    return res if len(res) > 0 else [orig_smi]
+def generate_strictly_unique_mol_mutants(orig_smi, precomputed_mutants=None, count=4,
+                                         strategy="bioisostere_filtered", seed=42):
+    from src.benchmark_augmentation import molecular_pool
+    strategy = "breaking" if strategy == "chemistry_breaking" else strategy
+    if strategy == "smiles_random":
+        return [random_smiles_perturb(orig_smi, seed)]
+    pool, _ = molecular_pool(orig_smi, strategy)
+    candidates = list(pool)
+    random.Random(seed).shuffle(candidates)
+    return candidates[:count]
 
 
-def generate_exact_budget_augmentation(train_df: pd.DataFrame, mode: str, num_aug: int,
-                                       struct_cache: dict, precomputed_mol_mutants: dict,
-                                       ensure_cache_fn, seq_strategy: str = "paired_filtered",
-                                       mol_strategy: str = "bioisostere_filtered",
-                                       class_filter: str = "both", mut_seed: int = 42) -> pd.DataFrame:
-    random.seed(mut_seed)
-    aug_rows = []
-
-    for _, row in train_df.iterrows():
-        y_val = row['label']
-        if class_filter == "positive_only" and y_val != 1:
-            continue
-        if class_filter == "negative_only" and y_val != 0:
-            continue
-
-        orig_seq, orig_type = row['sequence'], row['type']
-        orig_smi = row['canonical_smiles']
-
-        seq_cands = generate_strictly_unique_seq_mutants(orig_seq, orig_type, struct_cache, count=num_aug,
-                                                         mode=seq_strategy) if mode in ["seq", "dual"] else [orig_seq]
-        mol_cands = generate_strictly_unique_mol_mutants(orig_smi, precomputed_mol_mutants, count=num_aug,
-                                                         strategy=mol_strategy) if mode in ["mol", "dual"] else [
-            orig_smi]
-
-        if not seq_cands:
-            seq_cands = [orig_seq]
-        if not mol_cands:
-            mol_cands = [orig_smi]
-
-        for i in range(num_aug):
-            r = row.copy()
-            if mode in ["seq", "dual"]:
-                r['sequence'] = seq_cands[i % len(seq_cands)]
-            if mode in ["mol", "dual"]:
-                r['canonical_smiles'] = mol_cands[i % len(mol_cands)]
-            aug_rows.append(r)
-
-    res_df = pd.concat([train_df, pd.DataFrame(aug_rows)], ignore_index=True)
+def generate_exact_budget_augmentation(train_df, mode, num_aug, struct_cache,
+                                       precomputed_mol_mutants, ensure_cache_fn,
+                                       seq_strategy="paired_filtered", mol_strategy="bioisostere_filtered",
+                                       class_filter="both", mut_seed=42, guard=None):
+    """Retired name: budgets are caps, never padded with duplicate fallbacks."""
+    from src.benchmark_augmentation import augment
+    if guard is None:
+        raise ValueError("Augmentation requires an explicit held-out leakage guard. "
+                         "Use the audited Exp1-6 pipeline; the Exp7 research adapter needs migration.")
+    source = train_df.copy()
+    if "row_id" not in source:
+        source["row_id"] = range(len(source))
+    result, stats, _ = augment(source, mode, num_aug, seq_strategy, mol_strategy,
+                               class_filter, mut_seed, guard=guard)
+    result.attrs["augmentation_stats"] = stats
     if ensure_cache_fn is not None:
-        ensure_cache_fn(res_df)
-    return res_df
+        ensure_cache_fn(result)
+    return result

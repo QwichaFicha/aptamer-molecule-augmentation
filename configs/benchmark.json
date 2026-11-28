@@ -1,0 +1,21 @@
+{
+  "batch_size": 128,
+  "candidate_limit": 16,
+  "class_weight": "balanced_total_class_mass",
+  "device": "cpu",
+  "heldout_use": "covariates_only_for_collision_rejection_and_prediction; labels_only_for_metrics",
+  "lgbm_estimators": 200,
+  "max_attempts": 128,
+  "max_length": 216,
+  "mol_threshold": 0.8,
+  "n_splits": 5,
+  "nn_updates": 1000,
+  "representation": "onehot6_explicit_type_216_or_configured_length+Morgan_r2_1024",
+  "seq_threshold": 0.8,
+  "smoke": false,
+  "split_policy": "v2_rebuild",
+  "split_seed": 42,
+  "threads": 1,
+  "threshold": 0.5,
+  "training_budget": "fixed_updates_no_early_stopping"
+}
