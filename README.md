@@ -67,6 +67,17 @@ Full-budget generation can be expensive. A directed single-block run is
 `python run_all.py --study directed --stage run --folds 0 --seeds 42`.
 The complete directed study has 5 folds × 3 seeds × 7 arms = 105 fits.
 
+## Original AptaBench baseline follow-up
+
+The separate `--study aptabench-reproduction` mode restores the author's
+OneHot/MorganFP feature functions, saved per-protocol LightGBM parameters,
+train-only scaling and unweighted fitting on the original published splits.
+Run `--stage preflight` to audit inputs, `--stage smoke --folds 0` for a small
+engineering check, or `--stage run` for all 15 baseline fits. See
+[the replication protocol](docs/aptabench_reproduction.md) for commands,
+reference values, environment differences and limits of historical replication.
+This follow-up does not change the existing benchmark v2 or its recorded results.
+
 ## Protocol boundaries
 
 These studies are **different evaluation settings**, not interchangeable tables:

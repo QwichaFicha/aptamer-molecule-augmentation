@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "source_archive": "https://anonymous.4open.science/r/AptaBench-C48A/",
+  "dataset_sha256": "24c25fd7b514ff9b86bf14c415abb1888071a2e91a566af498659b96f5885e44",
+  "representation": {
+    "sequence": "original_onehot_with_type_bit",
+    "max_len": 216,
+    "molecule": "original_morgan_fp",
+    "n_bits": 1024,
+    "radius": 2,
+    "counts": false,
+    "training_dtype": "float32"
+  },
+  "scale": true,
+  "random_state": 42,
+  "n_jobs": 2,
+  "verbosity": -1,
+  "sample_weight": null,
+  "class_weight": null,
+  "early_stopping": false,
+  "std_ddof": 0,
+  "protocols": {
+    "Stratified": {
+      "split_file": "data/stratified.json",
+      "split_sha256": "79045f3a55ad3ce916429244dda4d481be149692a03787cc7fc3f0c8de222fcd",
+      "params": {
+        "n_estimators": 495,
+        "learning_rate": 0.038526323869859574,
+        "num_leaves": 39,
+        "max_depth": 14,
+        "subsample": 0.7906719278084016,
+        "colsample_bytree": 0.7495781544114503,
+        "reg_lambda": 0.16182687900218054
+      },
+      "reference": {
+        "ROC-AUC mean": 0.9490634281231822,
+        "ROC-AUC std": 0.0033733049465622,
+        "MCC mean": 0.7715366546685964,
+        "MCC std": 0.0095271053608304
+      },
+      "reference_csv": "artifacts/ml/classification/screening/stratified/results.csv",
+      "reference_csv_sha256": "52e7128de9077b1b9eff98c216e54368aaec85e886366ff366769d74b847d511"
+    },
+    "Aptamer-Disjoint": {
+      "split_file": "data/disjoint_aptamer.json",
+      "split_sha256": "4f6de8c318fc4e27c4da65416c255141185ff1933eea722372622c38d122b5cd",
+      "params": {
+        "n_estimators": 278,
+        "learning_rate": 0.051132390522702034,
+        "num_leaves": 127,
+        "max_depth": 12,
+        "subsample": 0.7314961954390784,
+        "colsample_bytree": 0.7085908228146603,
+        "reg_lambda": 0.002801172208394
+      },
+      "reference": {
+        "ROC-AUC mean": 0.8428604104626876,
+        "ROC-AUC std": 0.0540542260396675,
+        "MCC mean": 0.5283936759544546,
+        "MCC std": 0.1459620957928052
+      },
+      "reference_csv": "artifacts/ml/classification/screening/disjoint_aptamer/results.csv",
+      "reference_csv_sha256": "7bfccb02f36fb03da52870a747ee19613c5e0a112a8734db0f0f34fc81d86197"
+    },
+    "Molecule-Disjoint": {
+      "split_file": "data/disjoint_molecule.json",
+      "split_sha256": "2461395504ae33c67f2b7cf348b8400700ab965f37fc21f32a3a4186235e774b",
+      "params": {
+        "n_estimators": 244,
+        "learning_rate": 0.12081607580760213,
+        "num_leaves": 103,
+        "max_depth": 11,
+        "subsample": 0.6683011365580269,
+        "colsample_bytree": 0.9291870958994618,
+        "reg_lambda": 0.0319163744440175
+      },
+      "reference": {
+        "ROC-AUC mean": 0.8858332546397711,
+        "ROC-AUC std": 0.0382030780871171,
+        "MCC mean": 0.637786441355207,
+        "MCC std": 0.0629344567750653
+      },
+      "reference_csv": "artifacts/ml/classification/screening/disjoint_molecule/results.csv",
+      "reference_csv_sha256": "797ac1fb9eaa0cbc2e1f7276454871b4bb0a077ddb5e2b14d375bd5335c9eab4"
+    }
+  },
+  "function_ast_sha256": {
+    "infer_types_from_sequences": "8a1f4c6f511f2ec0ffc9bf1cffaa56076bbc1558534075114576a78b26d20d4d",
+    "onehot_with_type_bit": "4060a1bace266d4a64104d619313fe77bf0b516b22f58ab8c1926e6bf2bc1b4f",
+    "morgan_fp": "65bfaebd659c8375fe68eadce62d19605a1834389938e2d90e2a4a10b971f4d0"
+  },
+  "source_sha256": {
+    "src/encoders/aptamer_encoders.py": "fb1573cdd2dff17cda35585cd231cdd23b247918e294e2f9eb6bcd20403b8c2b",
+    "src/encoders/molecule_encoders.py": "a4a2fa2cf4f85c6018e2f6fc0e24118df8c9317640ac5e4a7b6647adcd0ecd76",
+    "src/models/screening.py": "5df4878eae565bf785c89091f5ea857c13cd3bc6502f339561a2683440373707",
+    "notebooks/03_ml_benchmark.ipynb": "f2fa172d9eb9f170ae76b491b18e1a85055627f8655fa25d70a57e6aac1762d3",
+    "requirements.txt": "c168d0209fe0d47e17348b8b0af526a1b69e12bec9a89c92e43e33575ee4e2fa"
+  },
+  "author_declared_versions": {
+    "python": "3.10.4",
+    "numpy": "2.2.6",
+    "pandas": "2.3.3",
+    "scipy": "1.15.3",
+    "scikit-learn": "1.7.2",
+    "lightgbm": "3.3.5",
+    "rdkit": "2025.9.6"
+  },
+  "limitations": [
+    "Saved best parameters were selected using the same five folds in author screening, not nested CV.",
+    "Reference values are from the downloaded archive CSVs; original cached embeddings and per-fold predictions are absent.",
+    "The archive environment declaration does not prove the environment used to produce each historical CSV."
+  ]
+}

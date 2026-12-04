@@ -38,17 +38,18 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv=None):
     study_parser = argparse.ArgumentParser(add_help=False)
-    study_parser.add_argument("--study", choices=["benchmark","shift","split-audit","novelty","directed"], default="benchmark")
+    study_parser.add_argument("--study", choices=["benchmark","shift","split-audit","novelty","directed","aptabench-reproduction"], default="benchmark")
     study, remaining = study_parser.parse_known_args(argv)
     if study.study != "benchmark":
         import importlib
         modules = {"shift":"experiments.shift.runner", "split-audit":"experiments.splits",
-                   "novelty":"experiments.novelty.run", "directed":"experiments.directed.runner"}
+                   "novelty":"experiments.novelty.run", "directed":"experiments.directed.runner",
+                   "aptabench-reproduction":"experiments.aptabench_reproduction"}
         module = importlib.import_module(modules[study.study])
         module.main(remaining)
         return
     parser = build_parser()
-    parser.epilog = "Additional studies: --study shift | split-audit | novelty | directed (each accepts --help)."
+    parser.epilog = "Additional studies: --study shift | split-audit | novelty | directed | aptabench-reproduction (each accepts --help)."
     args = parser.parse_args(remaining)
 
     if args.seed is not None and args.seeds is not None:
