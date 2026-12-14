@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "status": "component presets only; dataset runner pending dataset definitions",
+  "methods": {
+    "protein_random": {
+      "strategy": "protein_random",
+      "n_substitutions": 2,
+      "min_identity": 0.95,
+      "sampling": "uniform",
+      "protected_residues": "",
+      "allow_unknown_x": false,
+      "max_attempts": 128
+    },
+    "protein_blosum62": {
+      "strategy": "protein_blosum62",
+      "n_substitutions": 2,
+      "min_identity": 0.95,
+      "min_blosum_score": 0,
+      "sampling": "uniform",
+      "protected_residues": "",
+      "allow_unknown_x": false,
+      "max_attempts": 128
+    }
+  },
+  "percentage_methods": {
+    "protein_random": {
+      "strategy": "protein_random",
+      "mutation_percent": 1.0,
+      "min_identity": 0.95,
+      "sampling": "uniform",
+      "protected_residues": "",
+      "allow_unknown_x": false,
+      "max_attempts": 128
+    },
+    "protein_blosum62": {
+      "strategy": "protein_blosum62",
+      "mutation_percent": 1.0,
+      "min_identity": 0.95,
+      "min_blosum_score": 0,
+      "sampling": "uniform",
+      "protected_residues": "",
+      "allow_unknown_x": false,
+      "max_attempts": 128
+    }
+  }
+}

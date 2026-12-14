@@ -149,6 +149,18 @@ docs/                   protocol details and recorded findings
 licenses/               attribution for the vendored AptaBench split generator
 ```
 
+## Protein augmentation component (preparation)
+
+`src/protein_augmentation.py` implements deterministic random and BLOSUM62-restricted
+amino-acid substitutions, protected positions and bounded filtering.
+In `configs/protein_augmentation.json`, use `methods` for fixed counts or
+`percentage_methods` for percentages of full sequence length
+(`mutation_percent: 1.0` means 1%). The NCBI matrix is pinned locally.
+See [methods, literature and dataset integration plan](docs/protein_augmentation.md).
+This is a tested component, not an end-to-end protein benchmark: dataset adapters,
+task/label definitions, representations and configurable multi-dataset execution
+are pending the dataset list. Existing experiment kernels are unchanged.
+
 The unvalidated historical DTI/protein scaffolding and individual per-experiment
 launcher scripts are not part of this submission. Their prior versions remain
 in Git history. AptaBench's split generator is retained under its MIT license;

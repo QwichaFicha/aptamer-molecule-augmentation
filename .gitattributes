@@ -2,3 +2,4 @@
 *.png binary
 *.pdf binary
 data/AptaBench_dataset.csv -text whitespace=cr-at-eol
+src/matrices/BLOSUM62.txt -text
